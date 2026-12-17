@@ -1,0 +1,7 @@
+paho-mqtt>=2.0
+fastapi>=0.100
+uvicorn>=0.30
+websockets>=12.0
+# ASR（语音转写，二选一即可；funasr 会带 torch，体积较大）：
+# funasr>=1.1        # 首选：Paraformer 中文 + VAD + 标点（ModelScope 下载模型）
+# faster-whisper>=1.0  # 备选：ctranslate2 轻量方案

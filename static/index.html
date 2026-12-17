@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgentRadio</title>
+<link rel="icon" type="image/svg+xml" href="/static/icons/icon-5.svg">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root { color-scheme: light; }
+.viz-root {
+  --surface-1: #ffffff; --page-plane: #f7f8fa;
+  --text-primary: #191919; --text-secondary: #666666;
+  --text-faint: #8a8f98;
+  --gridline: #e7e7e7; --baseline: #c2c2c2;
+  --border: rgba(11,11,11,0.10);
+  --accent: #257de0;
+  --good: #0aac23; --warning: #b07d00; --critical: #dc3c3d;
+  --shadow: 0 1px 3px rgba(11,11,11,0.05);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--page-plane); color: var(--text-primary);
+  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-size: 14px; line-height: 1.55;
+}
+.num { font-variant-numeric: tabular-nums; }
+
+header {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px;
+  padding: 18px 24px 4px;
+}
+header .brand { display: flex; align-items: baseline; gap: 10px; }
+header h1 { font-size: 19px; font-weight: 700; letter-spacing: 0.01em; }
+header .sub { color: var(--text-secondary); font-size: 12px; }
+header .spacer { flex: 1; }
+.status-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 999px; padding: 4px 12px; font-size: 12px;
+  color: var(--text-secondary); box-shadow: var(--shadow);
+}
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning); }
+.status-dot.live { background: var(--good); }
+.btn {
+  background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 6px 14px; font-size: 12.5px; cursor: pointer;
+  box-shadow: var(--shadow); transition: background .15s;
+}
+.btn:hover { background: #f0f2f5; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { background: #1b6bc4; }
+.btn.small { padding: 3px 10px; font-size: 12px; border-radius: 6px; }
+
+.notice {
+  margin: 6px 24px 0; font-size: 12px; color: var(--text-secondary);
+  background: #eef4fb; border: 1px solid #d5e4f5; border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.kpi-row {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px; padding: 14px 24px 6px;
+}
+.tile {
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow);
+}
+.tile .label { font-size: 12px; color: var(--text-secondary); }
+.tile .value { font-size: 28px; font-weight: 700; margin-top: 3px; letter-spacing: -0.01em; }
+.tile .hint { font-size: 11px; color: var(--text-faint); margin-top: 3px; }
+
+.grid {
+  display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 12px; padding: 10px 24px;
+}
+@media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+.panel {
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow);
+}
+.panel h2 { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+.panel .panel-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.panel .panel-tools .spacer { flex: 1; }
+.chart { width: 100%; height: 300px; }
+#map { width: 100%; height: 400px; border-radius: 10px; background: #e8eaed; border: 1px solid var(--gridline); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--surface-1); border: 1px solid var(--gridline);
+  color: var(--text-secondary); border-radius: 999px;
+  padding: 3px 11px; font-size: 12px; cursor: pointer; user-select: none;
+}
+.chip .sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.chip.on { color: #fff; background: var(--accent); border-color: var(--accent); }
+.chip.on .sw { outline: 1.5px solid rgba(255,255,255,0.6); outline-offset: 1px; }
+.chip.off { opacity: 0.55; }
+
+select.field, input.field {
+  background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 6px 10px; font-size: 12.5px; box-shadow: var(--shadow);
+}
+select.field { max-width: 360px; }
+
+table.recent { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.recent th, table.recent td {
+  text-align: left; padding: 5px 8px; border-bottom: 1px solid #f0f1f3;
+  white-space: nowrap;
+}
+table.recent th { color: var(--text-secondary); font-weight: 500; }
+table.recent thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+table.recent tr:hover td { background: #f7f9fc; }
+.band-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+table.recent td.wrap { white-space: normal; word-break: break-all; max-width: 220px; vertical-align: top; }
+
+.brief {
+  margin-top: 12px; font-size: 13px; color: var(--text-primary);
+  background: #f5f7fa; border: 1px solid var(--gridline); border-left: 3px solid var(--accent);
+  border-radius: 8px; padding: 10px 12px; min-height: 56px;
+}
+.brief .b-title { font-size: 11px; color: var(--text-faint); margin-bottom: 4px; letter-spacing: 0.08em; }
+
+footer { padding: 16px 24px 24px; font-size: 11px; color: var(--text-secondary); }
+footer a { color: var(--text-secondary); }
+.empty { color: var(--text-secondary); font-size: 12px; padding: 8px 0; }
+</style>
+</head>
+<body class="viz-root">
+<header>
+  <div class="brand">
+    <h1>AgentRadio</h1>
+    <!-- <span class="sub">业余无线电频段活跃度 · 零硬件 · 真实数据</span> -->
+  </div>
+  <span class="spacer"></span>
+  <span class="status-pill"><span class="status-dot" id="statusDot"></span><span id="statusText" class="num">连接中…</span></span>
+  <span class="num" id="clock" style="font-size:13px;font-weight:600;">—</span>
+</header>
+
+<!-- <div class="notice">全球视图：数据来自全球志愿接收机（RBN / PSKReporter）对真实信号的解码上报，非本地接收；系统只转发与聚合，不生成任何数据。地图默认显示<span style="font-weight:600">活动热点</span>，连线视图一次建议只看一个波段。</div> -->
+
+<div class="kpi-row">
+  <div class="tile"><div class="label">近 1 分钟 spot</div><div class="value num" id="kpi1m">—</div><div class="hint" id="kpi1mHint"></div></div>
+  <div class="tile"><div class="label">近 1 小时 spot</div><div class="value num" id="kpi1h">—</div><div class="hint" id="kpi1hHint"></div></div>
+  <div class="tile"><div class="label">活跃呼号（1h）</div><div class="value num" id="kpiCalls">—</div><div class="hint">发射方 + 接收方去重</div></div>
+  <div class="tile"><div class="label">平均 SNR（1h）</div><div class="value num" id="kpiSnr">—</div><div class="hint">dB</div></div>
+  <div class="tile"><div class="label">最活跃波段（1h）</div><div class="value" id="kpiBand">—</div><div class="hint" id="kpiBandHint"></div></div>
+</div>
+
+<div class="grid" style="grid-template-columns:1fr;">
+  <div style="display:flex;flex-direction:column;gap:12px;">
+    <div class="panel">
+      <h2>全球通联活动</h2>
+      <div class="panel-tools">
+        <div class="chips" id="bandChips"></div>
+        <span class="spacer"></span>
+        <span style="font-size:12px;color:var(--text-secondary)">电台</span>
+        <select class="field" id="stationRole" onchange="setStationRole(this.value)">
+          <option value="all" selected>全部</option>
+          <option value="tx">发射台</option>
+          <option value="rx">监测站</option>
+        </select>
+        <span style="font-size:12px;color:var(--text-secondary)">时间窗</span>
+        <select class="field" id="mapWindow" onchange="setMapWindow(this.value)">
+          <option value="5">5 分钟</option>
+          <option value="10" selected>10 分钟</option>
+          <option value="15">15 分钟</option>
+          <option value="30">30 分钟</option>
+        </select>
+      </div>
+      <div id="map"></div>
+      <div style="font-size:11px;color:var(--text-faint);margin-top:6px;">圆点大小 = 该电台在时间窗内被观测到的 spot 数（活跃度）</div>
+    </div>
+    <div class="panel">
+      <h2>在线电台</h2>
+      <!-- <div class="notice" style="margin:0 0 10px;">系统自动保持一条与最优公共接收机的常驻连接（掉线自动换台重连）。在下方频率轴上<b>点击或拖动黄色指针</b>即可调谐——随时有声音（没信号时是噪声底），瀑布图持续滚动。</div> -->
+      <div class="panel-tools">
+        <div class="chips" id="radioBandChips"></div>
+        <span style="font-size:12px;color:var(--text-secondary)">频率 kHz</span>
+        <input class="field" id="kiwiFreq" type="number" step="1" value="14290" style="width:100px;" onchange="tuneFromInput()">
+        <select class="field" id="kiwiMode" onchange="tuneFromMode()">
+          <option value="usb" selected>USB</option><option value="lsb">LSB</option><option value="am">AM</option>
+        </select>
+        <button class="btn small" id="monitorMute" onclick="toggleMonitorMute()">🔊 静音</button>
+        <span style="font-size:12px;color:var(--text-secondary)">增益</span>
+        <input type="range" id="waterfallGain" min="0" max="30" value="0" step="1" style="width:90px;">
+        <span id="gainVal" class="sub num" style="font-size:12px;">+0 dB</span>
+        <span id="rssi" class="sub num" style="font-size:12px;"></span>
+      </div>
+      <div style="background:#f5f7fa;border:1px solid var(--gridline);border-radius:8px;padding:10px 12px 8px;margin-bottom:10px;">
+        <canvas id="freqAxis" width="760" height="36" style="width:100%;height:36px;display:block;cursor:pointer;background:#0e1116;border-radius:6px 6px 0 0;"></canvas>
+        <canvas id="waveform" width="760" height="230" style="width:100%;height:230px;background:#0e1116;border-radius:0 0 6px 6px;display:block;"></canvas>
+        <div id="monitorInfo" class="sub" style="font-size:12px;color:var(--text-secondary);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">正在连接接收机…</div>
+      </div>
+      <div style="background:#f5f7fa;border:1px solid var(--gridline);border-radius:8px;padding:10px 12px;">
+        <div style="font-size:11px;color:var(--text-faint);margin-bottom:6px;letter-spacing:0.08em;">AI 电台搜索</div>
+        <div id="chatLog" style="max-height:160px;overflow-y:auto;font-size:12.5px;line-height:1.6;"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <input class="field" id="chatInput" style="flex:1;" onkeydown="if(event.key==='Enter')askAssistant()">
+          <button class="btn primary" onclick="askAssistant()">询问 AI</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- <footer>
+  数据来源：Reverse Beacon Network（telnet.reversebeacon.net:7000）· Data from PSK Reporter by Philip Gladstone. Live spots from mqtt.pskreporter.info by Tom Fanning M0LTE.<br>
+  底图 © <a href="https://www.amap.com">高德地图</a> ·
+  <a href="../docs/blueprint-zerohardware.md">项目蓝图</a> · 仅本地使用
+</footer> -->
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+let lastMsgAt = 0;
+let bandMeta = {};       // band -> {freq_mhz, color}
+let modeColors = {};
+let activeBands = null;  // null = 全部
+let stationRole = "all";  // tx=发射台 rx=监测站 all=全部
+let mapWindow = 10;
+let lastCustomMap = null; // 自定义时间窗下的地图聚合缓存
+let map, stationLayer;
+let stationMarkers = new Map(); // key -> marker（原地更新，避免 5 秒刷新时销毁悬停/弹窗）
+
+// 全站时间口径统一 UTC（业余无线电惯例）；右上角更新时刻同时显示 UTC 与北京时间
+function fmtTime(ts, withSec) {
+  if (!ts) return "—";
+  const d = new Date(ts * 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}${withSec ? ":" + p(d.getUTCSeconds()) : ""}`;
+}
+// 北京时间显示（AI 助手动态与语音通联记录用）：今天只显示时刻，跨天带日期
+function fmtTimeBJ(ts, withSec) {
+  if (!ts) return "—";
+  const d = new Date((ts + 8 * 3600) * 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  let out = `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}${withSec ? ":" + p(d.getUTCSeconds()) : ""}`;
+  const now = new Date(Date.now() + 8 * 3600 * 1000);
+  if (d.getUTCDate() !== now.getUTCDate() || d.getUTCMonth() !== now.getUTCMonth()) {
+    out = `${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ` + out;
+  }
+  return out;
+}
+function fmtDate(ts) {
+  const d = new Date(ts * 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
+}
+// 实时时钟：每秒跳动，双时区并排
+function tickClock() {
+  const p = (n) => String(n).padStart(2, "0");
+  const d = new Date();
+  const utc = `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
+  const bj = new Date(d.getTime() + 8 * 3600 * 1000);
+  $("clock").textContent = `${utc} UTC · ${p(bj.getUTCHours())}:${p(bj.getUTCMinutes())}:${p(bj.getUTCSeconds())} 北京时间`;
+}
+
+// ---------- 地图 ----------
+function initMap() {
+  map = L.map("map", { zoomControl: true, attributionControl: false }).setView([28, 12], 2);
+  // 底图：高德标准瓦片（OSM/Carto 国内不可达）；GCJ-02 偏移在中国境内约百米级，全球态势视图可接受
+  L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}", {
+    attribution: '底图 &copy; <a href="https://www.amap.com">高德地图</a>',
+    subdomains: "1234", maxZoom: 8,
+  }).addTo(map);
+  stationLayer = L.layerGroup().addTo(map);
+}
+
+function buildChips() {
+  const chips = $("bandChips");
+  chips.innerHTML = "";
+  const mk = (label, band, cls) => {
+    const c = document.createElement("span");
+    c.className = "chip " + cls;
+    if (band) c.innerHTML = `<span class="sw" style="background:${bandMeta[band].color}"></span>${label}`;
+    else c.textContent = label;
+    c.onclick = () => { setBandFilter(band); };
+    chips.appendChild(c);
+  };
+  mk("全部", null, activeBands === null ? "on" : "");
+  // 与 AI 搜台波段一致（8 个）：30m 禁止语音、6m 超出 KiwiSDR 硬件范围。
+  // 30m/6m 的电台在"全部"视图仍然显示，只是不提供单独筛选。
+  Object.keys(VOICE_BANDS_UI).forEach((b) =>
+    mk(b + " " + bandMeta[b].lo + "–" + bandMeta[b].hi + "MHz", b, activeBands && activeBands.has(b) ? "on" : "off"));
+}
+function setBandFilter(band) {
+  // 交互逻辑：从"全部"点某个波段 → 只看该波段；再点其他波段 → 追加多选；
+  // 再点已选波段 → 取消；全部取消 → 回到"全部"。
+  if (band === null) { activeBands = null; }
+  else {
+    if (!activeBands) activeBands = new Set();  // 从"全部"切到单波段
+    if (activeBands.has(band)) {
+      activeBands.delete(band);
+      if (activeBands.size === 0) activeBands = null;
+    } else {
+      activeBands.add(band);
+    }
+  }
+  buildChips();
+  redrawMap();
+}
+function setStationRole(role) { stationRole = role; redrawMap(); }
+function setMapWindow(min) {
+  mapWindow = parseInt(min, 10);
+  fetchSummary();  // 用自定义时间窗重新拉取
+}
+
+function stationPopup(e) {
+  const roleTxt = e.role === "tx" ? "发射台" : "监测站";
+  return `<b>${e.callsign}</b>（${roleTxt}）<br>` +
+    `上报位置：网格 ${e.grid || "?"}（圆点即按此定位）<br>` +
+    `呼号归属：${e.country || "未知"}（执照地，可能≠实际位置）<br>` +
+    `波段 ${e.bands.join(" / ")} · 模式 ${e.modes.join(" / ")}<br>` +
+    `${e.n} 条 spot${e.snr_best != null ? " · 最佳 SNR " + e.snr_best + " dB" : ""}<br>` +
+    `最近活跃 ${fmtTime(e.last, true)} UTC`;
+}
+
+function redrawMap() {
+  if (!map) return;
+  const s = (mapWindow === 10) ? lastSummary : lastCustomMap;
+  if (!s || !stationLayer) return;
+  const sts = (s.map_stations || [])
+    .filter((e) => stationRole === "all" || e.role === stationRole)
+    .filter((e) => !activeBands || e.bands.some((b) => activeBands.has(b)));
+  const maxN = sts.length ? Math.max(...sts.map((e) => e.n)) : 1;
+  const seen = new Set();
+  sts.forEach((e) => {
+    const key = e.role + "|" + e.callsign + "|" + e.lat + "|" + e.lon;
+    seen.add(key);
+    const radius = 4 + 6 * Math.sqrt(e.n / maxN);
+    // 上色：筛选某波段时用所选波段色；否则用该台最活跃的波段色
+    let colorBand = e.bands[0];
+    if (activeBands) {
+      const hit = e.bands.find((b) => activeBands.has(b));
+      if (hit) colorBand = hit;
+    }
+    const color = bandMeta[colorBand] ? bandMeta[colorBand].color : "#257de0";
+    let m = stationMarkers.get(key);
+    if (m) {
+      // 原地更新：不销毁重建 → 已打开的弹窗保持不闪、数字跟着刷新
+      m.setStyle({ radius, fillColor: color });
+      m.setPopupContent(stationPopup(e));
+    } else {
+      m = L.circleMarker([e.lat, e.lon], {
+        radius, fillColor: color, fillOpacity: 0.75, color: "#ffffff", weight: 1.2,
+      }).bindPopup(stationPopup(e));
+      m.addTo(stationLayer);
+      stationMarkers.set(key, m);
+    }
+  });
+  for (const [key, m] of stationMarkers) {
+    if (!seen.has(key)) { stationLayer.removeLayer(m); stationMarkers.delete(key); }
+  }
+}
+
+// ---------- KPI / 表格 / 简报 ----------
+function renderKPI(s) {
+  const k = s.kpis || {};
+  $("kpi1m").textContent = k.spots_1m != null ? k.spots_1m : "—";
+  $("kpi1h").textContent = k.spots_1h != null ? k.spots_1h.toLocaleString() : "—";
+  $("kpiCalls").textContent = k.active_calls_1h != null ? k.active_calls_1h.toLocaleString() : "—";
+  $("kpiSnr").textContent = k.snr_mean_1h != null ? k.snr_mean_1h : "—";
+  $("kpiBand").textContent = k.busiest_band_1h || "—";
+  $("kpi1mHint").textContent = `CW ${k.rate_cw_per_min ?? 0} · FT8 ${k.rate_ft8_per_min ?? 0} /分`;
+  $("kpiBandHint").textContent = k.busiest_band_1h ? (bandMeta[k.busiest_band_1h] || {}).freq_mhz + " MHz" : "";
+}
+
+// ---------- 数据流 ----------
+let lastSummary = null;
+function render(s) {
+  lastSummary = s;
+  if (!Object.keys(bandMeta).length && s.band_info) {
+    bandMeta = s.band_info;
+    modeColors = s.mode_colors || {};
+    buildChips();
+  }
+  renderKPI(s);
+  redrawMap();
+  $("statusDot").classList.add("live");
+  $("statusText").textContent = "实时数据";
+  lastMsgAt = Date.now();
+}
+
+async function fetchSummary() {
+  try {
+    const r = await fetch(`/api/summary?map_minutes=${mapWindow}`);
+    if (r.ok) {
+      const s = await r.json();
+      if (mapWindow !== 10) lastCustomMap = s;
+      render(s);
+    }
+  } catch (e) { /* 服务未就绪，等下一轮 */ }
+}
+
+function connectWS() {
+  const proto = location.protocol === "https:" ? "wss://" : "ws://";
+  const ws = new WebSocket(proto + location.host + "/ws");
+  ws.onmessage = (e) => {
+    try {
+      const s = JSON.parse(e.data);
+      // WS 推送固定 10 分钟地图窗口；自定义窗口时保留用户选择的地图数据
+      if (mapWindow !== 10 && lastCustomMap) {
+        s.map_stations = lastCustomMap.map_stations;
+      }
+      render(s);
+    } catch (err) {}
+  };
+  ws.onclose = ws.onerror = () => setTimeout(connectWS, 5000);
+}
+
+// ---------- AI 智能搜台 ----------
+const VOICE_BANDS_UI = { "160m": "lsb", "80m": "lsb", "40m": "lsb", "20m": "usb", "17m": "usb", "15m": "usb", "12m": "usb", "10m": "usb" };
+let scanBand = null, scanRunning = false;
+let stopGraceUntil = 0;  // 停止宽限期：点停止后，短暂容忍服务器"还在收尾"
+
+// ---------- 在线电台（KiwiSDR 风格：自动连接 + 在线调谐 + 频谱瀑布） ----------
+const BAND_DEFAULTS = {
+  "160m": { f: 1900, m: "lsb" }, "80m": { f: 3750, m: "lsb" },
+  "40m": { f: 7100, m: "lsb" }, "20m": { f: 14250, m: "usb" },
+  "17m": { f: 18130, m: "usb" }, "15m": { f: 21250, m: "usb" },
+  "12m": { f: 24950, m: "usb" }, "10m": { f: 28450, m: "usb" },
+};
+let radioWS = null, monitorCtx = null, monitorNode = null;
+let monitorInBuf = [], monitorSrcIndex = 0, monitorMuted = false;
+let monitorFreq = 14290, monitorBand = null, radioMode = "usb";
+let axisBand = "20m";  // 频率轴当前波段
+const WF_RATE = 12000;
+const FFT_N = 2048;   // 2048 样本 @12kHz ≈ 171ms 一帧，分辨率 ~5.86Hz（FT8 音调可分辨）
+const HEADER_H = 16;  // 顶部频率标签栏高度（数字在栏内、栏底为波段色线）
+const WF_H = 214;     // 瀑布区高度（16 + 214 = 230）
+
+function bandOfFreq(khz) {
+  for (const b of Object.keys(bandMeta)) {
+    if (khz >= bandMeta[b].lo * 1000 && khz <= bandMeta[b].hi * 1000) return b;
+  }
+  return null;
+}
+
+// 音频播放：AudioContext + ScriptProcessor（12kHz → 设备采样率线性插值）
+function startAudioPlayback() {
+  monitorCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const ratio = WF_RATE / monitorCtx.sampleRate;
+  monitorInBuf = []; monitorSrcIndex = 0;
+  monitorNode = monitorCtx.createScriptProcessor(4096, 1, 1);
+  monitorNode.onaudioprocess = (e) => {
+    const out = e.outputBuffer.getChannelData(0);
+    for (let k = 0; k < out.length; k++) {
+      let s = 0;
+      if (monitorInBuf.length > 3) {
+        const i0 = Math.floor(monitorSrcIndex);
+        const frac = monitorSrcIndex - i0;
+        const s0 = monitorInBuf[i0];
+        const s1 = (i0 + 1 < monitorInBuf.length) ? monitorInBuf[i0 + 1] : s0;
+        s = s0 * (1 - frac) + s1 * frac;
+        monitorSrcIndex += ratio;
+        if (monitorSrcIndex >= 1) {
+          const n = Math.floor(monitorSrcIndex);
+          monitorInBuf.splice(0, n);
+          monitorSrcIndex -= n;
+        }
+      }
+      out[k] = monitorMuted ? 0 : s;  // 静音时仍消费缓冲，避免解除后延迟爆发
+    }
+  };
+  monitorNode.connect(monitorCtx.destination);
+  if (monitorCtx.state === "suspended") {
+    $("monitorInfo").textContent = "🔇 浏览器已静音（策略）· 点击页面任意处开启声音";
+  }
+}
+
+// 常驻收音连接：/ws/radio 音频流（断线 3 秒自动重连）
+function connectRadio() {
+  startAudioPlayback();
+  radioWS = new WebSocket(
+    (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/radio"
+  );
+  radioWS.binaryType = "arraybuffer";
+  radioWS.onmessage = (e) => {
+    if (typeof e.data === "string") {
+      try {
+        const m = JSON.parse(e.data);
+        if (m.freq != null) {
+          monitorFreq = m.freq;
+          radioMode = m.mode || radioMode;
+          if (m.band) { monitorBand = m.band; axisBand = m.band; buildRadioChips(); }
+        } else if (m.rssi != null) {
+          $("rssi").textContent = `S ${m.rssi} dB`;
+        }
+      } catch (err) {}
+    } else {
+      pushAudioPcm(e.data);
+    }
+  };
+  radioWS.onclose = () => { radioWS = null; setTimeout(connectRadio, 3000); };
+  radioWS.onerror = () => {};
+}
+
+// AI 电台搜索对话：输入 → 后端搜索/生成回答 → 自动调谐
+async function askAssistant() {
+  const input = $("chatInput");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  const log = $("chatLog");
+  const addMsg = (who, content) => {
+    const div = document.createElement("div");
+    div.style.cssText = "margin-bottom:6px;";
+    div.textContent = content;  // 纯文本，不加"我：/AI："前缀
+    if (who === "me") div.style.color = "var(--accent)";
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  };
+  addMsg("me", text);
+  // 搜索过程留一点"思考时间"：先显示正在搜索，至少停留 5 秒再出结果
+  const hold = document.createElement("div");
+  hold.style.cssText = "margin-bottom:6px;color:var(--text-secondary);";
+  hold.textContent = "正在搜索…";
+  log.appendChild(hold);
+  log.scrollTop = log.scrollHeight;
+  try {
+    const [r] = await Promise.all([
+      fetch("/api/radio/ask", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      }),
+      new Promise((res) => setTimeout(res, 5000)),
+    ]);
+    const d = await r.json();
+    hold.remove();
+    addMsg("ai", d.reply || "…");
+    if (d.freq_khz) {
+      // AI 回答中的频率 → 自动切换电台
+      tuneRadio(d.freq_khz, d.mode || "usb");
+    }
+  } catch (e) {
+    hold.remove();
+    addMsg("ai", "（助手暂时不可用）");
+  }
+}
+
+// 状态轮询：连接状态
+async function pollRadioStatus() {
+  try {
+    const r = await fetch("/api/radio/status");
+    const s = await r.json();
+    let line;
+    if (s.connected) {
+      line = `接收机 ${s.name || s.host || "?"} · 在线调谐中 · ${s.freq.toFixed(1)} kHz ${s.mode.toUpperCase()}`;
+      if (s.rssi != null) line += ` · S ${s.rssi} dB`;
+    } else {
+      line = s.msg || "未连接";
+    }
+    $("monitorInfo").textContent = line;
+    if (s.freq) monitorFreq = s.freq;
+    if (s.band) monitorBand = s.band;
+  } catch (e) {}
+}
+
+async function tuneRadio(freq, mode) {
+  mode = mode || radioMode;
+  radioMode = mode;
+  monitorFreq = freq;
+  monitorBand = bandOfFreq(freq);
+  // 换频率：清空瀑布环形缓冲，避免把上一个频率的"旧影像"带过来
+  magSmooth.fill(0);
+  magRef = 0;
+  pendingSamples = 0;
+  specBuf = [];
+  $("kiwiFreq").value = freq;
+  $("kiwiMode").value = mode;
+  try {
+    await fetch("/api/radio/tune", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ freq, mode }),
+    });
+  } catch (e) {}
+}
+function tuneFromInput() {
+  const f = parseFloat($("kiwiFreq").value);
+  if (f) { if (bandOfFreq(f)) axisBand = bandOfFreq(f); buildRadioChips(); tuneRadio(f, $("kiwiMode").value); }
+}
+function tuneFromMode() { tuneRadio(monitorFreq, $("kiwiMode").value); }
+
+// 波段 chips：点波段 → 跳到该波段默认频率
+function buildRadioChips() {
+  const box = $("radioBandChips");
+  box.innerHTML = "";
+  for (const b of Object.keys(BAND_DEFAULTS)) {
+    const c = document.createElement("span");
+    c.className = "chip " + (axisBand === b ? "on" : "");
+    c.textContent = b;
+    c.onclick = () => {
+      axisBand = b;
+      const d = BAND_DEFAULTS[b];
+      $("kiwiMode").value = d.m;
+      buildRadioChips();
+      tuneRadio(d.f, d.m);
+    };
+    box.appendChild(c);
+  }
+}
+
+// 频率轴（KiwiSDR 风格：刻度 + 黄色调谐指针，点击/拖动调谐）
+function axisRange() {
+  const info = bandMeta[axisBand];
+  return info ? [info.lo * 1000, info.hi * 1000] : [monitorFreq - 100, monitorFreq + 100];
+}
+function axisFreqFromX(x) {
+  const c = $("freqAxis");
+  const [lo, hi] = axisRange();
+  return lo + (x / c.width) * (hi - lo);
+}
+function drawFreqAxis() {
+  const c = $("freqAxis");
+  if (!c) return;
+  const ctx = c.getContext("2d");
+  const W = c.width, H = c.height;
+  ctx.fillStyle = "#0e1116";
+  ctx.fillRect(0, 0, W, H);
+  const [lo, hi] = axisRange();
+  ctx.strokeStyle = "#232a34"; ctx.fillStyle = "#8a94a3"; ctx.font = "10px system-ui";
+  const nTicks = 8;
+  for (let i = 0; i <= nTicks; i++) {
+    const f = lo + (i / nTicks) * (hi - lo);
+    const x = ((f - lo) / (hi - lo)) * (W - 1);
+    ctx.beginPath(); ctx.moveTo(x, H - 8); ctx.lineTo(x, H); ctx.stroke();
+    // 刻度数字不再画在调谐轴上（避免与瀑布顶部射频频率标签重复）——
+    // 频率数字统一由瀑布顶部的射频标签承担
+  }
+  if (monitorFreq >= lo && monitorFreq <= hi) {
+    const x = ((monitorFreq - lo) / (hi - lo)) * (W - 1);
+    ctx.strokeStyle = "#ffd60a"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    ctx.fillStyle = "#ffd60a";
+    ctx.beginPath(); ctx.moveTo(x - 5, 0); ctx.lineTo(x + 5, 0); ctx.lineTo(x, 7); ctx.fill();
+  }
+}
+let axisDragging = false, lastTuneSent = 0;
+function initFreqAxis() {
+  const c = $("freqAxis");
+  const doTune = (x) => {
+    const f = axisFreqFromX(x);
+    const now = Date.now();
+    if (now - lastTuneSent > 120) {  // 拖动节流：每 120ms 发一次调谐
+      lastTuneSent = now;
+      tuneRadio(Math.round(f * 10) / 10);
+    }
+  };
+  c.addEventListener("mousedown", (e) => {
+    axisDragging = true;
+    const rect = c.getBoundingClientRect();
+    doTune((e.clientX - rect.left) * (c.width / rect.width));
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (!axisDragging) return;
+    const rect = c.getBoundingClientRect();
+    doTune((e.clientX - rect.left) * (c.width / rect.width));
+  });
+  window.addEventListener("mouseup", () => { axisDragging = false; });
+  setInterval(drawFreqAxis, 120);
+}
+
+function toggleMonitorMute() {
+  monitorMuted = !monitorMuted;
+  $("monitorMute").textContent = monitorMuted ? "🔇 取消静音" : "🔊 静音";
+}
+
+
+
+
+const magSmooth = new Float32Array(FFT_N / 2);
+// ---------- 瀑布图（轻量手绘：每帧一个 1024 点 FFT，性能无忧） ----------
+const WF_RING_SECONDS = 12;   // 显示窗口秒数（仅语义）
+let specBuf = [];             // 最近 2×FFT_N 个样本（FIFO）
+let waterfallOff = null, wfInitialized = false, magRef = 0;
+let pendingSamples = 0;       // 攒够半帧新样本才画一行（不重放旧帧、不闪烁）
+let lastDataAt = 0;
+
+function initWaterfall() {
+  const c = $("waveform");
+  waterfallOff = document.createElement("canvas");
+  waterfallOff.width = c.width; waterfallOff.height = WF_H;
+  const w = waterfallOff.getContext("2d");
+  w.fillStyle = "#0b1026";
+  w.fillRect(0, 0, waterfallOff.width, WF_H);
+  wfInitialized = true;
+}
+
+// 瀑布配色：PhantomSDR（KiwiSDR 系 WebSDR）256 色专业色表
+const COLORMAP = [
+  "rgb(0,0,51)",
+  "rgb(0,0,51)",
+  "rgb(0,0,51)",
+  "rgb(0,0,51)",
+  "rgb(0,0,51)",
+  "rgb(0,0,51)",
+  "rgb(0,0,51)",
+  "rgb(0,0,51)",
+  "rgb(0,0,51)",
+  "rgb(0,0,51)",
+  "rgb(0,0,56)",
+  "rgb(0,0,54)",
+  "rgb(0,0,54)",
+  "rgb(0,0,54)",
+  "rgb(0,0,54)",
+  "rgb(0,0,54)",
+  "rgb(0,0,54)",
+  "rgb(0,0,54)",
+  "rgb(0,0,56)",
+  "rgb(0,0,56)",
+  "rgb(0,0,56)",
+  "rgb(0,0,56)",
+  "rgb(0,0,56)",
+  "rgb(0,0,59)",
+  "rgb(0,0,59)",
+  "rgb(0,0,59)",
+  "rgb(0,0,59)",
+  "rgb(0,0,61)",
+  "rgb(0,0,61)",
+  "rgb(0,0,61)",
+  "rgb(0,0,64)",
+  "rgb(0,0,64)",
+  "rgb(0,0,66)",
+  "rgb(0,0,66)",
+  "rgb(0,0,69)",
+  "rgb(0,0,71)",
+  "rgb(0,0,71)",
+  "rgb(0,0,74)",
+  "rgb(0,0,76)",
+  "rgb(0,2,81)",
+  "rgb(0,4,87)",
+  "rgb(0,6,92)",
+  "rgb(0,8,98)",
+  "rgb(0,10,104)",
+  "rgb(0,12,109)",
+  "rgb(0,14,115)",
+  "rgb(0,17,121)",
+  "rgb(0,19,127)",
+  "rgb(0,21,132)",
+  "rgb(0,23,138)",
+  "rgb(0,25,144)",
+  "rgb(0,27,149)",
+  "rgb(0,29,155)",
+  "rgb(0,32,161)",
+  "rgb(0,34,166)",
+  "rgb(0,36,172)",
+  "rgb(0,38,178)",
+  "rgb(0,45,183)",
+  "rgb(0,52,188)",
+  "rgb(0,60,193)",
+  "rgb(0,68,198)",
+  "rgb(0,75,203)",
+  "rgb(0,83,208)",
+  "rgb(0,90,213)",
+  "rgb(0,97,218)",
+  "rgb(0,105,223)",
+  "rgb(0,113,228)",
+  "rgb(0,120,233)",
+  "rgb(0,128,238)",
+  "rgb(0,135,243)",
+  "rgb(0,142,248)",
+  "rgb(0,150,253)",
+  "rgb(0,158,255)",
+  "rgb(0,166,255)",
+  "rgb(0,174,255)",
+  "rgb(0,182,255)",
+  "rgb(0,190,255)",
+  "rgb(0,198,255)",
+  "rgb(0,206,255)",
+  "rgb(0,214,255)",
+  "rgb(0,222,255)",
+  "rgb(0,230,255)",
+  "rgb(0,238,255)",
+  "rgb(0,246,255)",
+  "rgb(0,254,255)",
+  "rgb(0,255,253)",
+  "rgb(0,255,251)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(0,255,255)",
+  "rgb(64,255,191)",
+  "rgb(128,255,128)",
+  "rgb(191,255,64)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,255,0)",
+  "rgb(255,247,0)",
+  "rgb(255,238,0)",
+  "rgb(255,230,0)",
+  "rgb(255,221,0)",
+  "rgb(255,212,0)",
+  "rgb(255,204,0)",
+  "rgb(255,196,0)",
+  "rgb(255,187,0)",
+  "rgb(255,178,0)",
+  "rgb(255,170,0)",
+  "rgb(255,161,0)",
+  "rgb(255,153,0)",
+  "rgb(255,145,0)",
+  "rgb(255,136,0)",
+  "rgb(255,128,0)",
+  "rgb(255,128,0)",
+  "rgb(255,128,0)",
+  "rgb(255,128,0)",
+  "rgb(255,128,0)",
+  "rgb(255,128,0)",
+  "rgb(255,128,0)",
+  "rgb(255,128,0)",
+  "rgb(255,128,0)",
+  "rgb(255,128,0)",
+  "rgb(255,128,0)",
+  "rgb(255,112,0)",
+  "rgb(255,96,0)",
+  "rgb(255,80,0)",
+  "rgb(255,64,0)",
+  "rgb(255,48,0)",
+  "rgb(255,32,0)",
+  "rgb(255,16,0)",
+  "rgb(255,8,0)",
+  "rgb(255,0,0)",
+  "rgb(255,0,0)",
+  "rgb(254,0,0)",
+  "rgb(253,0,0)",
+  "rgb(252,0,0)",
+  "rgb(251,0,0)",
+  "rgb(251,0,0)",
+  "rgb(250,0,0)",
+  "rgb(249,0,0)",
+  "rgb(248,0,0)",
+  "rgb(247,0,0)",
+  "rgb(246,0,0)",
+  "rgb(245,0,0)",
+  "rgb(244,0,0)",
+  "rgb(243,0,0)",
+  "rgb(243,0,0)",
+  "rgb(242,0,0)",
+  "rgb(241,0,0)",
+  "rgb(240,0,0)",
+  "rgb(239,0,0)",
+  "rgb(238,0,0)",
+  "rgb(237,0,0)",
+  "rgb(236,0,0)",
+  "rgb(235,0,0)",
+  "rgb(235,0,0)",
+  "rgb(234,0,0)",
+  "rgb(233,0,0)",
+  "rgb(232,0,0)",
+  "rgb(231,0,0)",
+  "rgb(230,0,0)",
+  "rgb(229,0,0)",
+  "rgb(228,0,0)",
+  "rgb(227,0,0)",
+  "rgb(227,0,0)",
+  "rgb(226,0,0)",
+  "rgb(225,0,0)",
+  "rgb(224,0,0)",
+  "rgb(223,0,0)",
+  "rgb(222,0,0)",
+  "rgb(221,0,0)",
+  "rgb(220,0,0)",
+  "rgb(219,0,0)",
+  "rgb(219,0,0)",
+  "rgb(218,0,0)",
+  "rgb(217,0,0)",
+  "rgb(216,0,0)",
+  "rgb(215,0,0)",
+  "rgb(214,0,0)",
+  "rgb(213,0,0)",
+  "rgb(212,0,0)",
+  "rgb(211,0,0)",
+  "rgb(211,0,0)",
+  "rgb(210,0,0)",
+  "rgb(209,0,0)",
+  "rgb(208,0,0)",
+  "rgb(207,0,0)",
+  "rgb(206,0,0)",
+  "rgb(205,0,0)",
+  "rgb(204,0,0)",
+  "rgb(203,0,0)",
+  "rgb(203,0,0)",
+  "rgb(202,0,0)",
+  "rgb(201,0,0)",
+  "rgb(200,0,0)",
+  "rgb(199,0,0)",
+  "rgb(198,0,0)",
+  "rgb(197,0,0)",
+  "rgb(196,0,0)",
+  "rgb(195,0,0)",
+  "rgb(195,0,0)",
+  "rgb(194,0,0)",
+  "rgb(193,0,0)",
+  "rgb(192,0,0)",
+  "rgb(191,0,0)",
+  "rgb(190,0,0)",
+  "rgb(189,0,0)",
+  "rgb(188,0,0)",
+  "rgb(187,0,0)",
+  "rgb(187,0,0)",
+  "rgb(186,0,0)",
+  "rgb(185,0,0)",
+  "rgb(184,0,0)",
+  "rgb(183,0,0)",
+  "rgb(182,0,0)",
+  "rgb(181,0,0)",
+  "rgb(180,0,0)",
+  "rgb(179,0,0)"
+];
+
+// 迭代基数-2 FFT（原地）
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      [re[i], re[j]] = [re[j], re[i]];
+      [im[i], im[j]] = [im[j], im[i]];
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len;
+    const wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const ur = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci;
+        const ui = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
+        re[i + k + len / 2] = re[i + k] - ur;
+        im[i + k + len / 2] = im[i + k] - ui;
+        re[i + k] += ur; im[i + k] += ui;
+        const ncr = cr * wr - ci * wi, nci = cr * wi + ci * wr;
+        cr = ncr; ci = nci;
+      }
+    }
+  }
+}
+
+function pushAudioPcm(buf) {
+  const v = new Int16Array(buf);
+  // 音频播放缓冲
+  for (let i = 0; i < v.length; i++) {
+    monitorInBuf.push(v[i] / 32768);
+  }
+  if (monitorInBuf.length > WF_RATE * 5) monitorInBuf.splice(0, monitorInBuf.length - WF_RATE * 5);
+  // 频谱缓冲（FIFO）
+  for (let i = 0; i < v.length; i++) {
+    specBuf.push(v[i] / 32768);
+  }
+  if (specBuf.length > FFT_N * 2) specBuf.splice(0, specBuf.length - FFT_N * 2);
+  pendingSamples += v.length;
+  lastDataAt = Date.now();
+}
+
+// 瀑布渲染：顶部 2px 色条 + 全画布瀑布
+function drawSpectrumFrame() {
+  const c = $("waveform");
+  if (!c) return;
+  if (!wfInitialized) initWaterfall();
+  const ctx = c.getContext("2d");
+  const W = c.width;
+
+  // 只画瀑布行；无新数据时保持静止
+  if (pendingSamples >= FFT_N / 2 && specBuf.length >= FFT_N) {
+    pendingSamples -= FFT_N / 2;
+    const start = specBuf.length - FFT_N;
+    const re = new Float32Array(FFT_N), im = new Float32Array(FFT_N);
+    for (let i = 0; i < FFT_N; i++) {
+      const w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (FFT_N - 1)));  // Hann
+      re[i] = specBuf[start + i] * w;
+    }
+    fft(re, im);
+    const bins = FFT_N / 2;
+    const mag = new Float32Array(bins);
+    let maxMag = 1e-9;
+    for (let k = 0; k < bins; k++) {
+      const m = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
+      magSmooth[k] = magSmooth[k] * 0.7 + m * 0.3;
+      mag[k] = magSmooth[k];
+      if (mag[k] > maxMag) maxMag = mag[k];
+    }
+    // 宽带毛刺过滤：仅当频谱接近完全平直（脉冲瞬态）才跳过本行。
+    // 注意：普通噪声的 p10/p90 ≈ 0.5-0.6，音调信号 <0.2，脉冲 ≈0.8+——
+    // 阈值必须设在 0.7 左右，否则会把正常噪声误判为毛刺（曾导致全黑瀑布）
+    const sorted = Array.from(mag).sort((a, b) => a - b);
+    const p10 = sorted[Math.floor(bins * 0.1)];
+    const p90 = sorted[Math.floor(bins * 0.9)];
+    const isGlitch = p10 > p90 * 0.7 || (magRef > 0 && maxMag > magRef * 10);
+    // 85 分位数归一化参考：跟随信号主体而非单个最强音
+    const pRef = Math.max(sorted[Math.floor(bins * 0.85)], 1e-9);
+    magRef = magRef > 0 ? magRef * 0.7 + pRef * 0.3 : pRef;
+
+    if (!isGlitch) {
+      const norm = magRef > 1e-9 ? magRef : 1e-9;
+      const gain = parseFloat($("waterfallGain") ? $("waterfallGain").value : "0");
+      const wctx = waterfallOff.getContext("2d");
+      wctx.drawImage(waterfallOff, 0, 0, W, WF_H - 1, 0, 1, W, WF_H - 1);
+      for (let x = 0; x < W; x++) {
+        const k = Math.round((x / W) * (bins - 1));
+        const L = 20 * Math.log10(mag[k] / norm + 1e-9) + gain;
+        // 色阶（专业 256 色表）：参考电平=黄(120)，-40dB=蓝(40)，+25dB 以上=红
+        const idx = Math.round(Math.max(0, Math.min(255, 120 * (1 + L / 60))));  // 必须取整：浮点下标 → undefined
+        wctx.fillStyle = COLORMAP[idx];
+        wctx.fillRect(x, 0, 1, 1);
+      }
+    }
+  }
+  // 顶部标签栏：数字在栏内（横线上方），栏底是 2px 波段色线
+  ctx.fillStyle = "#0b1026";
+  ctx.fillRect(0, 0, W, HEADER_H);
+  const accent = (monitorBand && bandMeta[monitorBand]) ? bandMeta[monitorBand].color : "#4cc9f0";
+  ctx.fillStyle = accent;
+  ctx.fillRect(0, HEADER_H - 2, W, 2);
+  // 频率刻度：绝对射频频率（跟随调谐频率与模式——
+  // USB：调谐频率+音频偏移；LSB：调谐频率-音频偏移；AM：中心±3k）
+  if (monitorFreq != null) {
+    ctx.fillStyle = "#c3ccd6";
+    ctx.font = "9px system-ui";
+    const mode = radioMode || "usb";
+    for (const khz of [0, 1.5, 3, 4.5, 6]) {
+      let f;
+      if (mode === "lsb") f = monitorFreq - khz;
+      else if (mode === "am") f = monitorFreq + (khz - 3);
+      else f = monitorFreq + khz;
+      const x = (khz / 6) * (W - 1);
+      ctx.fillText(f.toFixed(1), x + 3, 11);
+    }
+  }
+  ctx.drawImage(waterfallOff, 0, HEADER_H);
+}
+
+
+(function main() {
+  initMap();
+  fetchSummary();
+  connectWS();
+  setInterval(fetchSummary, 15000);   // 轮询兜底（WS 失效时仍能刷新）
+  tickClock();
+  setInterval(tickClock, 1000);      // 实时时钟
+  buildRadioChips();
+  $("waterfallGain").addEventListener("input", () => {
+    $("gainVal").textContent = "+" + $("waterfallGain").value + " dB";
+  });
+  initFreqAxis();
+  connectRadio();                       // 常驻收音：自动连接 + 自动重连
+  tuneRadio(14290, "usb");              // 页面加载即回到默认安静频道（刷新=重置场景）
+  setInterval(pollRadioStatus, 3000);   // 接收机/连接状态
+  setInterval(drawSpectrumFrame, 80);   // 频谱+瀑布渲染（~12fps，FFT_N≈85ms 一帧）
+  // 浏览器自动播放策略：音频上下文挂起时，点击页面任意处恢复出声
+  document.addEventListener("click", () => {
+    if (monitorCtx && monitorCtx.state === "suspended") {
+      monitorCtx.resume();
+      const cur = $("monitorInfo").textContent;
+      if (cur.includes("点击页面")) $("monitorInfo").textContent = cur.replace("🔇 浏览器已静音（策略）· 点击页面任意处开启声音", "▶ 直播中");
+    }
+  });
+})();
+</script>
+</body>
+</html>

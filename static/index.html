@@ -153,7 +153,7 @@ footer a { color: var(--text-secondary); }
   <div class="tile"><div class="label">最活跃波段（1h）</div><div class="value" id="kpiBand">—</div><div class="hint" id="kpiBandHint"></div></div>
 </div>
 
-<div class="grid" style="grid-template-columns:1fr 1fr;min-height:calc(100vh - 170px);">
+<div class="grid" style="grid-template-columns:1fr 1fr;min-height:calc(100vh - 230px);">
     <div class="panel" style="display:flex;flex-direction:column;">
       <h2>全球通联活动</h2>
       <div class="panel-tools">
@@ -176,7 +176,7 @@ footer a { color: var(--text-secondary); }
       <div id="map"></div>
       <div style="font-size:11px;color:var(--text-faint);margin-top:6px;">圆点大小 = 该电台在时间窗内被观测到的 spot 数（活跃度）</div>
     </div>
-    <div class="panel">
+    <div class="panel" style="display:flex;flex-direction:column;">
       <h2>在线电台</h2>
       <!-- <div class="notice" style="margin:0 0 10px;">系统自动保持一条与最优公共接收机的常驻连接（掉线自动换台重连）。在下方频率轴上<b>点击或拖动黄色指针</b>即可调谐——随时有声音（没信号时是噪声底），瀑布图持续滚动。</div> -->
       <div class="panel-tools">
@@ -194,12 +194,12 @@ footer a { color: var(--text-secondary); }
       </div>
       <div style="background:#f5f7fa;border:1px solid var(--gridline);border-radius:8px;padding:10px 12px 8px;margin-bottom:10px;">
         <canvas id="freqAxis" width="760" height="36" style="width:100%;height:36px;display:block;cursor:pointer;background:#0e1116;border-radius:6px 6px 0 0;"></canvas>
-        <canvas id="waveform" width="760" height="420" style="width:100%;height:420px;background:#0e1116;border-radius:0 0 6px 6px;display:block;"></canvas>
+        <canvas id="waveform" width="760" height="330" style="width:100%;height:330px;background:#0e1116;border-radius:0 0 6px 6px;display:block;"></canvas>
         <div id="monitorInfo" class="sub" style="font-size:12px;color:var(--text-secondary);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">正在连接接收机…</div>
       </div>
-      <div style="background:#f5f7fa;border:1px solid var(--gridline);border-radius:8px;padding:10px 12px;">
+      <div style="background:#f5f7fa;border:1px solid var(--gridline);border-radius:8px;padding:10px 12px;flex:1;display:flex;flex-direction:column;min-height:150px;max-height:250px;">
         <div style="font-size:11px;color:var(--text-faint);margin-bottom:6px;letter-spacing:0.08em;">AI 电台搜索</div>
-        <div id="chatLog" style="max-height:160px;overflow-y:auto;font-size:12.5px;line-height:1.6;"></div>
+        <div id="chatLog" style="flex:1;overflow-y:auto;font-size:12.5px;line-height:1.7;"></div>
         <div style="display:flex;gap:8px;margin-top:8px;">
           <input class="field" id="chatInput" style="flex:1;" onkeydown="if(event.key==='Enter')askAssistant()">
           <button class="btn primary" onclick="askAssistant()">询问 AI</button>
@@ -427,7 +427,7 @@ let axisBand = "20m";  // 频率轴当前波段
 const WF_RATE = 12000;
 const FFT_N = 2048;   // 2048 样本 @12kHz ≈ 171ms 一帧，分辨率 ~5.86Hz（FT8 音调可分辨）
 const HEADER_H = 16;  // 顶部频率标签栏高度（数字在栏内、栏底为波段色线）
-const WF_H = 404;     // 瀑布区高度（16 + 404 = 420）
+const WF_H = 314;     // 瀑布区高度（16 + 314 = 330）
 
 function bandOfFreq(khz) {
   for (const b of Object.keys(bandMeta)) {

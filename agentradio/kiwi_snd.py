@@ -260,6 +260,7 @@ class KiwiSndClient:
         self._mod_sent = False
         self._last_snd = time.time()
         self._got_snd = False
+        self._conn_time = time.time()  # 第二看门狗：连接后 15 秒无任何真实音频 → 判死
         async with websockets.connect(uri, open_timeout=15, max_size=2**24) as ws:
             self._ws = ws
             await self._send("SET auth t=kiwi p=#")  # '#' = 免密公共接收机
@@ -291,6 +292,10 @@ class KiwiSndClient:
                     # 握手）。收到过音频后关闭看门狗（调谐间隙/弱信号不误杀）。
                     if self._mod_sent and not self._got_snd and time.time() - self._mod_sent_at > 10.0:
                         raise KiwiSndError("未获得音频通道（可能需密码或满员）")
+                    # 第二看门狗：无论调谐命令是否发出，连接 15 秒后仍无任何真实
+                    # 音频帧 → 判死换台（防哑巴接收机连配置项都不发、永久挂住）
+                    if not self._got_snd and time.time() - self._conn_time > 15.0:
+                        raise KiwiSndError("连接后 15 秒未收到任何音频帧")
                     if msg is None:
                         continue
                     if isinstance(msg, str):

@@ -35,13 +35,17 @@ header h1 { font-size: 19px; font-weight: 700; letter-spacing: 0.01em; }
 header .sub { color: var(--text-secondary); font-size: 12px; }
 header .spacer { flex: 1; }
 .status-pill {
-  display: inline-flex; align-items: center; gap: 7px;
+  display: inline-flex; align-items: center; gap: 9px;
   background: var(--surface-1); border: 1px solid var(--border);
-  border-radius: 999px; padding: 4px 12px; font-size: 12px;
-  color: var(--text-secondary); box-shadow: var(--shadow);
+  border-radius: 999px; padding: 6px 16px; font-size: 14px;
+  color: #191919; box-shadow: var(--shadow);
 }
-.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning); }
-.status-dot.live { background: var(--good); }
+.status-dot { width: 10px; height: 10px; border-radius: 50%;
+  background: var(--good); animation: dotblink 1.6s ease-in-out infinite; }
+@keyframes dotblink {
+  0%, 100% { background: #0aac23; opacity: 1; }
+  50% { background: #a5f0b5; opacity: 0.7; }
+}
 .btn {
   background: var(--surface-1); color: var(--text-primary);
   border: 1px solid var(--border); border-radius: 8px;
@@ -84,7 +88,7 @@ header .spacer { flex: 1; }
 .panel .panel-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .panel .panel-tools .spacer { flex: 1; }
 .chart { width: 100%; height: 300px; }
-#map { width: 100%; height: 400px; border-radius: 10px; background: #e8eaed; border: 1px solid var(--gridline); }
+#map { width: 100%; min-height: 400px; flex: 1; border-radius: 10px; background: #e8eaed; border: 1px solid var(--gridline); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
@@ -136,8 +140,7 @@ footer a { color: var(--text-secondary); }
     <!-- <span class="sub">业余无线电频段活跃度 · 零硬件 · 真实数据</span> -->
   </div>
   <span class="spacer"></span>
-  <span class="status-pill"><span class="status-dot" id="statusDot"></span><span id="statusText" class="num">连接中…</span></span>
-  <span class="num" id="clock" style="font-size:13px;font-weight:600;">—</span>
+  <span class="status-pill"><span class="status-dot" id="statusDot"></span><span id="statusText" class="num">本台呼号：<b style="font-weight:700;">BI4SK</b></span></span>
 </header>
 
 <!-- <div class="notice">全球视图：数据来自全球志愿接收机（RBN / PSKReporter）对真实信号的解码上报，非本地接收；系统只转发与聚合，不生成任何数据。地图默认显示<span style="font-weight:600">活动热点</span>，连线视图一次建议只看一个波段。</div> -->
@@ -150,8 +153,8 @@ footer a { color: var(--text-secondary); }
   <div class="tile"><div class="label">最活跃波段（1h）</div><div class="value" id="kpiBand">—</div><div class="hint" id="kpiBandHint"></div></div>
 </div>
 
-<div class="grid" style="grid-template-columns:1fr 1fr;">
-    <div class="panel">
+<div class="grid" style="grid-template-columns:1fr 1fr;min-height:calc(100vh - 170px);">
+    <div class="panel" style="display:flex;flex-direction:column;">
       <h2>全球通联活动</h2>
       <div class="panel-tools">
         <div class="chips" id="bandChips"></div>
@@ -191,7 +194,7 @@ footer a { color: var(--text-secondary); }
       </div>
       <div style="background:#f5f7fa;border:1px solid var(--gridline);border-radius:8px;padding:10px 12px 8px;margin-bottom:10px;">
         <canvas id="freqAxis" width="760" height="36" style="width:100%;height:36px;display:block;cursor:pointer;background:#0e1116;border-radius:6px 6px 0 0;"></canvas>
-        <canvas id="waveform" width="760" height="230" style="width:100%;height:230px;background:#0e1116;border-radius:0 0 6px 6px;display:block;"></canvas>
+        <canvas id="waveform" width="760" height="420" style="width:100%;height:420px;background:#0e1116;border-radius:0 0 6px 6px;display:block;"></canvas>
         <div id="monitorInfo" class="sub" style="font-size:12px;color:var(--text-secondary);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">正在连接接收机…</div>
       </div>
       <div style="background:#f5f7fa;border:1px solid var(--gridline);border-radius:8px;padding:10px 12px;">
@@ -252,13 +255,6 @@ function fmtDate(ts) {
   return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
 }
 // 实时时钟：每秒跳动，双时区并排
-function tickClock() {
-  const p = (n) => String(n).padStart(2, "0");
-  const d = new Date();
-  const utc = `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
-  const bj = new Date(d.getTime() + 8 * 3600 * 1000);
-  $("clock").textContent = `${utc} UTC · ${p(bj.getUTCHours())}:${p(bj.getUTCMinutes())}:${p(bj.getUTCSeconds())} 北京时间`;
-}
 
 // ---------- 地图 ----------
 function initMap() {
@@ -382,7 +378,6 @@ function render(s) {
   renderKPI(s);
   redrawMap();
   $("statusDot").classList.add("live");
-  $("statusText").textContent = "实时数据";
   lastMsgAt = Date.now();
 }
 
@@ -432,7 +427,7 @@ let axisBand = "20m";  // 频率轴当前波段
 const WF_RATE = 12000;
 const FFT_N = 2048;   // 2048 样本 @12kHz ≈ 171ms 一帧，分辨率 ~5.86Hz（FT8 音调可分辨）
 const HEADER_H = 16;  // 顶部频率标签栏高度（数字在栏内、栏底为波段色线）
-const WF_H = 214;     // 瀑布区高度（16 + 214 = 230）
+const WF_H = 404;     // 瀑布区高度（16 + 404 = 420）
 
 function bandOfFreq(khz) {
   for (const b of Object.keys(bandMeta)) {
@@ -550,7 +545,7 @@ async function pollRadioStatus() {
     const s = await r.json();
     let line;
     if (s.connected) {
-      line = `接收机 ${s.name || s.host || "?"} · 在线调谐中 · ${s.freq.toFixed(1)} kHz ${s.mode.toUpperCase()}`;
+      line = `在线调谐中 · ${s.freq.toFixed(1)} kHz ${s.mode.toUpperCase()}`;
       if (s.rssi != null) line += ` · S ${s.rssi} dB`;
     } else {
       line = s.msg || "未连接";
@@ -1080,8 +1075,6 @@ function drawSpectrumFrame() {
   fetchSummary();
   connectWS();
   setInterval(fetchSummary, 15000);   // 轮询兜底（WS 失效时仍能刷新）
-  tickClock();
-  setInterval(tickClock, 1000);      // 实时时钟
   buildRadioChips();
   $("waterfallGain").addEventListener("input", () => {
     $("gainVal").textContent = "+" + $("waterfallGain").value + " dB";

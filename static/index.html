@@ -130,7 +130,8 @@ footer a { color: var(--text-secondary); }
 </head>
 <body class="viz-root">
 <header>
-  <div class="brand">
+  <div class="brand" style="align-items:center;gap:10px;">
+    <img src="/static/icons/icon-5.svg" alt="logo" style="width:26px;height:26px;border-radius:6px;vertical-align:middle;">
     <h1>AgentRadio</h1>
     <!-- <span class="sub">业余无线电频段活跃度 · 零硬件 · 真实数据</span> -->
   </div>
@@ -149,8 +150,7 @@ footer a { color: var(--text-secondary); }
   <div class="tile"><div class="label">最活跃波段（1h）</div><div class="value" id="kpiBand">—</div><div class="hint" id="kpiBandHint"></div></div>
 </div>
 
-<div class="grid" style="grid-template-columns:1fr;">
-  <div style="display:flex;flex-direction:column;gap:12px;">
+<div class="grid" style="grid-template-columns:1fr 1fr;">
     <div class="panel">
       <h2>全球通联活动</h2>
       <div class="panel-tools">
@@ -179,7 +179,7 @@ footer a { color: var(--text-secondary); }
       <div class="panel-tools">
         <div class="chips" id="radioBandChips"></div>
         <span style="font-size:12px;color:var(--text-secondary)">频率 kHz</span>
-        <input class="field" id="kiwiFreq" type="number" step="1" value="14290" style="width:100px;" onchange="tuneFromInput()">
+        <input class="field" id="kiwiFreq" type="number" step="1" value="14250" style="width:100px;" onchange="tuneFromInput()">
         <select class="field" id="kiwiMode" onchange="tuneFromMode()">
           <option value="usb" selected>USB</option><option value="lsb">LSB</option><option value="am">AM</option>
         </select>
@@ -203,7 +203,6 @@ footer a { color: var(--text-secondary); }
         </div>
       </div>
     </div>
-  </div>
 </div>
 
 <!-- <footer>
@@ -428,7 +427,7 @@ const BAND_DEFAULTS = {
 };
 let radioWS = null, monitorCtx = null, monitorNode = null;
 let monitorInBuf = [], monitorSrcIndex = 0, monitorMuted = false;
-let monitorFreq = 14290, monitorBand = null, radioMode = "usb";
+let monitorFreq = 14250, monitorBand = null, radioMode = "usb";
 let axisBand = "20m";  // 频率轴当前波段
 const WF_RATE = 12000;
 const FFT_N = 2048;   // 2048 样本 @12kHz ≈ 171ms 一帧，分辨率 ~5.86Hz（FT8 音调可分辨）
@@ -1089,7 +1088,7 @@ function drawSpectrumFrame() {
   });
   initFreqAxis();
   connectRadio();                       // 常驻收音：自动连接 + 自动重连
-  tuneRadio(14290, "usb");              // 页面加载即回到默认安静频道（刷新=重置场景）
+  tuneRadio(14250, "usb");              // 页面加载回到默认频道（刷新=重置场景）
   setInterval(pollRadioStatus, 3000);   // 接收机/连接状态
   setInterval(drawSpectrumFrame, 80);   // 频谱+瀑布渲染（~12fps，FFT_N≈85ms 一帧）
   // 浏览器自动播放策略：音频上下文挂起时，点击页面任意处恢复出声

@@ -21,7 +21,7 @@ class RadioService:
     def __init__(self):
         self.cmds: asyncio.Queue = asyncio.Queue()
         self.task: asyncio.Task | None = None
-        self.freq = 14290.0  # 默认落在安静语音频道（拍片场景：平时没人说话）
+        self.freq = 14250.0
         self.mode = "usb"
         self.status = {"connected": False, "host": None, "name": None,
                        "freq": self.freq, "mode": self.mode, "rssi": None,
